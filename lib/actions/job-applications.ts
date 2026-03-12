@@ -97,7 +97,7 @@ export async function createJobApplication(data: JobApplicationData) {
  * @param updates - updated JOB
  * @returns
  */
-export async function updateJopApplication(
+export async function updateJobApplication(
     id: string,
     updates: {
         company?: string;
@@ -153,11 +153,11 @@ export async function updateJopApplication(
             newOrderValue = order * 100;
             // Shift existing jobs in target column to make space for moved job
             const jobsThatNeedToShift = jobsInTargetColumn.slice(order);
-            //   for (const job of jobsThatNeedToShift) {
-            //     await JobApplication.findByIdAndUpdate(job._id, {
-            //       $set: { order: job.order + 100 },
-            //     });
-            //   }
+            for (const job of jobsThatNeedToShift) {
+                await JobApplication.findByIdAndUpdate(job._id, {
+                    $set: { order: job.order + 100 },
+                });
+            }
 
             /*
         Version plus performante (pro)
@@ -165,14 +165,14 @@ export async function updateJopApplication(
             🚀 1 seule requête MongoDB
             ⚡ beaucoup plus rapide
       */
-            await JobApplication.bulkWrite(
-                jobsThatNeedToShift.map((job) => ({
-                    updateOne: {
-                        filter: { _id: job._id },
-                        update: { $set: { order: job.order + 100 } },
-                    },
-                })),
-            );
+            // await JobApplication.bulkWrite(
+            //     jobsThatNeedToShift.map((job) => ({
+            //         updateOne: {
+            //             filter: { _id: job._id },
+            //             update: { $set: { order: job.order + 100 } },
+            //         },
+            //     })),
+            // );
         } else {
             if (jobsInTargetColumn.length > 0) {
                 // Place moved job at the end of the target column
@@ -222,20 +222,20 @@ export async function updateJopApplication(
                 order,
                 oldPositionIndex,
             );
-            //   for (const job of jobsToShiftDown) {
-            //     await JobApplication.findByIdAndUpdate(job._id, {
-            //       $set: { order: job.order + 100 },
-            //     });
-            //   }
+            for (const job of jobsToShiftDown) {
+                await JobApplication.findByIdAndUpdate(job._id, {
+                    $set: { order: job.order + 100 },
+                });
+            }
 
-            await JobApplication.bulkWrite(
-                jobsToShiftDown.map((job) => ({
-                    updateOne: {
-                        filter: { _id: job._id },
-                        update: { $set: { order: job.order + 100 } },
-                    },
-                })),
-            );
+            // await JobApplication.bulkWrite(
+            //     jobsToShiftDown.map((job) => ({
+            //         updateOne: {
+            //             filter: { _id: job._id },
+            //             update: { $set: { order: job.order + 100 } },
+            //         },
+            //     })),
+            // );
         } else if (order > oldPositionIndex) {
             // Déplacer vers une position plus bas
             const jobsToShiftUp = otherJobsInColumn.slice(

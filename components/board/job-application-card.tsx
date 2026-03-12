@@ -1,6 +1,6 @@
 "use client";
 
-import { Column, JobApplication } from "@/lib/models/models.types";
+import { JobApplication, Column } from "@/lib/models/models.types";
 import { Card, CardContent } from "../ui/card";
 import { Edit2, ExternalLink, MoreVertical, Plus, Trash2 } from "lucide-react";
 import {
@@ -11,28 +11,33 @@ import {
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
 import {
-    deleteJobApplication,
-    updateJopApplication,
-} from "@/lib/actions/job-application";
-import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from "../ui/dialog";
+} from "@/components/ui/dialog";
 import { Label } from "../ui/label";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
-import { useState } from "react";
-
+import React, { useState } from "react";
+import {
+    deleteJobApplication,
+    updateJobApplication,
+} from "@/lib/actions/job-applications";
 interface JobApplicationCardProps {
     job: JobApplication;
     columns: Column[];
+    dragHandleProps?: React.HTMLAttributes<HTMLElement>;
 }
 
-const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
+export default function JobApplicationCard({
+    job,
+    columns,
+    dragHandleProps,
+}: JobApplicationCardProps) {
+    const [isEditing, setIsEditing] = useState(false);
     const [formData, setFormData] = useState({
         company: job.company,
         position: job.position,
@@ -44,52 +49,56 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
         tags: job.tags?.join(", ") || "",
         description: job.description || "",
     });
-    const [isEditing, setIsEditing] = useState(false);
 
-    const handleUpdate = async (e: React.SubmitEvent) => {
+    async function handleUpdate(e: React.FormEvent) {
         e.preventDefault();
-
         try {
-            const result = await updateJopApplication(job._id, {
+            const result = await updateJobApplication(job._id, {
                 ...formData,
                 tags: formData.tags
                     .split(",")
                     .map((tag) => tag.trim())
-                    .filter((t) => t.length > 0),
+                    .filter((tag) => tag.length > 0),
             });
 
-            if (!("error" in result)) {
+            if (!result.error) {
                 setIsEditing(false);
             }
-        } catch (error) {
-            console.error("Failed to move job application ", error);
+        } catch (err) {
+            console.error("Failed to move job application: ", err);
         }
-    };
+    }
 
-    const handleDelete = async () => {
+    async function handleDelete() {
         try {
             const result = await deleteJobApplication(job._id);
-            if ("error" in result) {
-                console.log("Failed to remove the Job", result.error);
-            }
-        } catch (error) {
-            console.log("Failed to remove the Job", error);
-        }
-    };
 
-    const handleMove = async (newColumnId: string) => {
+            if (result.error) {
+                console.error(
+                    "Failed to delete job application:",
+                    result.error,
+                );
+            }
+        } catch (err) {
+            console.error("Failed to move job application: ", err);
+        }
+    }
+
+    async function handleMove(newColumnId: string) {
         try {
-            const result = await updateJopApplication(job._id, {
+            const result = await updateJobApplication(job._id, {
                 columnId: newColumnId,
             });
-        } catch (error) {
-            console.error("Failed to move job application ", error);
+        } catch (err) {
+            console.error("Failed to move job application: ", err);
         }
-    };
-
+    }
     return (
         <>
-            <Card className="cursor-pointer transition-shadow hover:shadow-lg bg-white group shadow-sm">
+            <Card
+                className="cursor-pointer transition-shadow hover:shadow-lg bg-white group shadow-sm"
+                {...dragHandleProps}
+            >
                 <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -116,39 +125,30 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                     ))}
                                 </div>
                             )}
-
                             {job.jobUrl && (
                                 <a
                                     href={job.jobUrl}
                                     target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
                                     className="inline-flex items-center gap-1 text-xs text-primary hover:underline mt-1"
+                                    onClick={(e) => e.stopPropagation()}
                                 >
                                     <ExternalLink className="h-3 w-3" />
-                                    {job.jobUrl}
                                 </a>
                             )}
                         </div>
-
                         <div className="flex items-start gap-1">
                             <DropdownMenu>
-                                <DropdownMenuTrigger>
+                                <DropdownMenuTrigger asChild>
                                     <Button
-                                        asChild
                                         variant="ghost"
                                         size="icon"
-                                        className="cursor-pointer h-6 w-6"
+                                        className="h-6 w-6"
                                     >
                                         <MoreVertical className="h-4 w-4" />
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    align="end"
-                                    className="flex flex-col min-w-[200px] items-center justify-center"
-                                >
+                                <DropdownMenuContent align="end">
                                     <DropdownMenuItem
-                                        className="cursor-pointer"
                                         onClick={() => setIsEditing(true)}
                                     >
                                         <Edit2 className="mr-2 h-4 w-4" />
@@ -161,10 +161,9 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                                     (c) =>
                                                         c._id !== job.columnId,
                                                 )
-                                                .map((column, index) => (
+                                                .map((column, key) => (
                                                     <DropdownMenuItem
-                                                        key={index}
-                                                        className="cursor-pointer"
+                                                        key={key}
                                                         onClick={() =>
                                                             handleMove(
                                                                 column._id,
@@ -176,10 +175,9 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                                 ))}
                                         </>
                                     )}
-
                                     <DropdownMenuItem
-                                        className="cursor-pointer text-destructive"
-                                        onClick={handleDelete}
+                                        className="text-destructive"
+                                        onClick={() => handleDelete()}
                                     >
                                         <Trash2 className="mr-2 h-4 w-4" />
                                         Delete
@@ -206,7 +204,6 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                     <Label htmlFor="company">Company *</Label>
                                     <Input
                                         id="company"
-                                        placeholder="Company name"
                                         required
                                         value={formData.company}
                                         onChange={(e) =>
@@ -221,7 +218,6 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                     <Label htmlFor="position">Position *</Label>
                                     <Input
                                         id="position"
-                                        placeholder="Position title"
                                         required
                                         value={formData.position}
                                         onChange={(e) =>
@@ -238,8 +234,6 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                     <Label htmlFor="location">Location</Label>
                                     <Input
                                         id="location"
-                                        placeholder="Location"
-                                        required
                                         value={formData.location}
                                         onChange={(e) =>
                                             setFormData({
@@ -268,7 +262,8 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                 <Label htmlFor="jobUrl">Job URL</Label>
                                 <Input
                                     id="jobUrl"
-                                    placeholder="https://company.com/jobs/..."
+                                    type="url"
+                                    placeholder="https://..."
                                     value={formData.jobUrl}
                                     onChange={(e) =>
                                         setFormData({
@@ -280,11 +275,11 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="tags">
-                                    Tags (Comma-separated)
+                                    Tags (comma-separated)
                                 </Label>
                                 <Input
                                     id="tags"
-                                    placeholder="React, TypeScript, Node.js"
+                                    placeholder="React, Tailwind, High Pay"
                                     value={formData.tags}
                                     onChange={(e) =>
                                         setFormData({
@@ -299,7 +294,7 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                 <Textarea
                                     id="description"
                                     rows={3}
-                                    placeholder="Brief description of the role ..."
+                                    placeholder="Brief description of the role..."
                                     value={formData.description}
                                     onChange={(e) =>
                                         setFormData({
@@ -312,8 +307,8 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                             <div className="space-y-2">
                                 <Label htmlFor="notes">Notes</Label>
                                 <Textarea
-                                    rows={4}
                                     id="notes"
+                                    rows={4}
                                     value={formData.notes}
                                     onChange={(e) =>
                                         setFormData({
@@ -324,29 +319,20 @@ const JobApplicationCard = ({ job, columns }: JobApplicationCardProps) => {
                                 />
                             </div>
                         </div>
+
                         <DialogFooter>
-                            <div className="flex justify-around w-full">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="cursor-pointer"
-                                    onClick={() => setIsEditing(false)}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    className="cursor-pointer"
-                                >
-                                    Save changes
-                                </Button>
-                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsEditing(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit">Save Changes</Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
             </Dialog>
         </>
     );
-};
-
-export default JobApplicationCard;
+}
